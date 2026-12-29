@@ -203,7 +203,9 @@ async function submitMessage(
     }
   } catch (error) {
     if (options.attachment?.data !== undefined) {
-      const displayed = acpChatSessionStore.getSnapshot(sessionId)?.messages.find((m) => m.id === userMessage.id);
+      const displayed = acpChatSessionStore
+        .getSnapshot(sessionId)
+        ?.messages.find((m) => m.id === userMessage.id);
       if (displayed) rememberFailedUpload(displayed, options.attachment);
     }
     if (acpChatSessionActions.clearPromptCancellation(sessionId, promptAttemptId)) {

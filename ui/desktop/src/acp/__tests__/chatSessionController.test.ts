@@ -380,7 +380,10 @@ describe('acpChatSessionController.updateMessage', () => {
     });
     const retry = cloneMessage(displayed);
     expect(JSON.stringify(retry)).not.toContain(attachment.data);
-    const options = {getCurrentSnapshot: () => ({...snapshot, messages: [retry]}), onFinish: vi.fn()};
+    const options = {
+      getCurrentSnapshot: () => ({ ...snapshot, messages: [retry] }),
+      onFinish: vi.fn(),
+    };
     await acpChatSessionController.updateMessage(SESSION_ID, original.id, '', 'edit', [], options);
     expect(acpPromptSession).toHaveBeenLastCalledWith(
       SESSION_ID,
