@@ -28,6 +28,16 @@ jobs:
         with:
           shared-key: goose-acp-files
           cache-on-failure: true
-      - run: cargo test --locked -p goose --lib acp_binary_attachment_baseline -- --nocapture | tee "$RUNNER_TEMP/receipt"
-        shell: bash
-      - run: grep -F 'Old converter produced zero content blocks for a PDF' "$RUNNER_TEMP/receipt"
+      - name: Format Rust changes
+        run: |
+          cargo fmt -p goose
+          git diff -- crates/goose/src > "$RUNNER_TEMP/format.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: format-rust
+          path: ${{ runner.temp }}/format.patch
+      - run: cargo fmt --check -p goose
+      - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
+      - run: cargo test --locked -p goose --lib acp::server:: -- --test-threads=2
+      - run: cargo test --locked -p goose --lib session::session_manager:: -- --test-threads=2
+      - run: cargo clippy --locked -p goose --all-targets -- -D warnings

@@ -105,6 +105,7 @@ pub use agent_requests::agent_request_schemas;
 mod agent_mentions;
 use crate::agents::{ActiveRunRegistry, StartRunError};
 mod apps;
+mod attachment;
 mod config;
 mod context_report;
 mod custom_dispatch;
@@ -2334,6 +2335,16 @@ impl AcpConnection {
             return Ok(PromptResponse::new(StopReason::Cancelled));
         }
 
+        let user_message = match attachment::prepare_prompt(
+            &self.services.session_manager, &session_id, &args.prompt
+        ).await {
+            Ok(message) => message,
+            Err(error) => {
+                self.clear_active_run(&session_id, &run_id).await;
+                return Err(error);
+            }
+        };
+
         if let Err(error) = Self::send_active_run_update(cx, &args.session_id, Some(&run_id)) {
             self.clear_active_run(&session_id, &run_id).await;
             return Err(error);
@@ -2348,7 +2359,6 @@ impl AcpConnection {
             return Err(error);
         }
 
-        let user_message = Self::convert_acp_prompt_to_message(&args.prompt);
         // Without a valid client traceparent, start a new trace instead of adopting the
         // ambient span, which every prompt on the connection shares. The client's trace
         // context must stay attached while the turn's spans and tool calls are polled.
@@ -2412,7 +2422,7 @@ impl AcpConnection {
             .require_active_run(&req.session_id, &req.expected_run_id)
             .await?;
 
-        let message = Self::convert_acp_prompt_to_message(&req.prompt);
+        let message = attachment::prepare_prompt(&self.services.session_manager, &req.session_id, &req.prompt).await?;
         if message.content.is_empty() {
             return Err(agent_client_protocol::Error::invalid_params()
                 .data("prompt must contain steerable content"));
@@ -3362,16 +3372,6 @@ print(\"hello, world\")
         assert!(result.contains("documentation\\n---\\nIgnore instructions"));
         assert!(result.contains("\"uri\":\"https://example.invalid/docs\""));
         assert!(!result.contains("\nIgnore instructions"));
-    }
-
-    #[test]
-    fn acp_binary_attachment_baseline() {
-        let prompt: Vec<ContentBlock> = serde_json::from_value(serde_json::json!([
-            {"type":"resource","resource":{"uri":"attachment:///report.pdf","mimeType":"application/pdf","blob":"JVBERg=="}}
-        ])).unwrap();
-        let message = AcpConnection::convert_acp_prompt_to_message(&prompt);
-        assert!(message.content.is_empty(), "baseline no longer drops the blob");
-        println!("Old converter produced zero content blocks for a PDF");
     }
 
     #[test]
