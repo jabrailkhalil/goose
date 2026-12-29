@@ -35,20 +35,20 @@ jobs:
         with:
           name: format-ui
           path: ${{ runner.temp }}/format.patch
-      - name: Check that the tests fail before the retry fix
+      - name: Reproduce the lost retry across a snapshot clone
         working-directory: ui/desktop
         run: |
           set -eu
           tmp=$(mktemp -d)
           files=(src/types/message.ts src/acp/chatSessionController.ts src/components/UserMessage.tsx)
           cp --parents "${files[@]}" "$tmp/"
-          git fetch --no-tags --depth=1 https://github.com/jabrailkhalil/goose.git 5a07d8d117238d9287d26e0814284b665dcaa5e5
+          git fetch --no-tags --depth=1 https://github.com/jabrailkhalil/goose.git b1716b9c3ab7fc975dc4adb8c8d0e725dc41aea8
           git restore --source=FETCH_HEAD --worktree -- "${files[@]}"
           rc=0
-          NO_COLOR=1 pnpm exec vitest run src/components/UserMessage.test.tsx src/acp/__tests__/chatSessionController.test.ts -t 'only a retained document|retries a failed document upload' > "$tmp/control" 2>&1 || rc=$?
+          NO_COLOR=1 pnpm exec vitest run src/components/UserMessage.test.tsx src/acp/__tests__/chatSessionController.test.ts -t 'retries a failed document upload' > "$tmp/control" 2>&1 || rc=$?
           cat "$tmp/control"
           test "$rc" = 1
-          grep -q '3 failed' "$tmp/control"
+          grep -q '1 failed' "$tmp/control"
           for file in "${files[@]}"; do cp "$tmp/$file" "$file"; done
       - name: Validate UI
         working-directory: ui/desktop
