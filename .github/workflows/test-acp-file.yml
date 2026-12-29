@@ -31,35 +31,69 @@ jobs:
           cache-on-failure: true
       - name: Format Rust changes
         run: |
-          cargo fmt -p goose -p oi-kit-agent
-          git diff -- crates/goose/src crates/oi-kit-agent > "$RUNNER_TEMP/format.patch"
+          cargo fmt -p goose -p goose-cli
+          git diff -- crates/goose/src crates/goose-cli/src > "$RUNNER_TEMP/format.patch"
       - uses: actions/upload-artifact@v4
         with:
           name: format-rust
           path: ${{ runner.temp }}/format.patch
-      - run: cargo fmt --check -p goose -p oi-kit-agent
-      - name: Reproduce container failure before the guard
+      - run: cargo fmt --check -p goose -p goose-cli
+      - name: Exercise the CLI fork edit blocks with a no-op YAML save
         run: |
           set -eu
           tmp=$(mktemp -d)
           file=crates/goose/src/acp/server/attachment.rs
           cp "$file" "$tmp/fixed"
-          git show "886b436:$file" | sed '/^#\[cfg(test)\]/,$d' > "$file"
-          sed -n '/^#\[cfg(test)\]/,$p' "$tmp/fixed" >> "$file"
+          cp crates/goose/src/session/session_manager.rs "$tmp/sm"
+          git show fada079:crates/goose/src/session/session_manager.rs > crates/goose/src/session/session_manager.rs
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          p=Path("crates/goose/src/acp/server/attachment.rs")
+          cli="crates/goose-cli/src/cli.rs"
+          module=p.read_text().rstrip()
+          assert module.endswith("}")
+          s=module[:-1]
+          for label, src in [('original',subprocess.check_output(['git','show','fada079:'+cli]).decode()),('fixed',Path(cli).read_text())]:
+              start=src.index('    if edit || fork {')
+              block=src[start:src.index('    let mut session: crate::CliSession',start)]
+              block=block.replace('let session_manager = SessionManager::instance();','').replace('crate::session::editor::edit_conversation','save_yaml')
+              s+="""#[tokio::test]
+              async fn cli_fork_edit_LABEL() -> anyhow::Result<()> {
+                  use crate::conversation::Conversation;
+                  fn save_yaml(c:&Conversation)-> anyhow::Result<Conversation>{
+                      let yaml=serde_yaml::to_string(c.messages())?;
+                      Ok(Conversation::new_unvalidated(serde_yaml::from_str(&yaml)?))
+                  }
+                  let root = tempfile::tempdir()?;
+                  let session_manager = SessionManager::new(root.path().to_owned());
+                  let source = session(&session_manager).await;
+                  let upload = [pdf("report%201.pdf", b"pdf")];
+                  let msg = prepare_prompt(&session_manager, &source, &upload).await.unwrap();
+                  session_manager.add_message(&source,&msg).await?;
+                  let mut session_id=Some(source.clone());
+                  let (edit, fork) = (true,true);
+                  BLOCK
+                  session_manager.delete_session(&source).await?;
+                  let saved = session_manager.get_session(&session_id.unwrap(),true).await?;
+                  let path = file_path(&saved.conversation.unwrap().messages()[0]);
+                  assert!(path.exists(),"edited fork lost its local file");
+                  assert_eq!(std::fs::read(path)?,b"pdf");
+                  Ok(())
+              }""".replace("BLOCK",block).replace("LABEL",label)
+          p.write_text(s+"}")
+          PY
           rc=0
-          cargo test --locked -p goose --lib container_session_rejects_documents > "$tmp/control" 2>&1 || rc=$?
+          cargo test --locked -p goose --lib -- cli_fork_edit_ edits_and_forks_keep_only_session_local_files --test-threads=1 > "$tmp/control" 2>&1 || rc=$?
           cat "$tmp/control"
           test "$rc" = 101
-          grep -q 'container must reject document' "$tmp/control"
-          grep -q '0 passed; 1 failed' "$tmp/control"
+          grep -q 'edited fork lost its local file' "$tmp/control"
+          grep -q 'Some("native-source")' "$tmp/control"
+          grep -q '1 passed; 2 failed' "$tmp/control"
           cp "$tmp/fixed" "$file"
-      - run: cargo test --locked -p goose --lib -- document_expansion_ prompt_and_skill_lifecycle goal_starts grind_is_bounded slash_commands_yield --test-threads=1
-      - run: cargo test --locked -p oi-kit-agent --test skill_operation
-      - run: cargo test --locked -p goose --lib slash_recipe -- --test-threads=1
-      - run: cargo test --locked -p oi-kit-agent --test slash_command
-      - run: cargo clippy --locked -p oi-kit-agent --lib --test slash_command --test skill_operation -- -D warnings
-      - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
+          cp "$tmp/sm" crates/goose/src/session/session_manager.rs
       - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
       - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
       - run: cargo test --locked -p goose --test acp_server_test desktop_document_smoke -- --nocapture
       - run: cargo clippy --locked -p goose --all-targets -- -D warnings
+      - run: cargo check --locked -p goose-cli --lib --no-default-features --features rustls-tls

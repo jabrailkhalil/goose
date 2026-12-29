@@ -36,8 +36,16 @@ pub(super) async fn prepare_prompt(
     }
     // Built-in tools run inside the session container and cannot rely on
     // the server's private attachment directory being mounted there.
-    if sessions.get_session(session_id, false).await.internal_err()?.container.is_some() {
-        return Err(invalid("Document attachments are not supported in container sessions"));
+    if sessions
+        .get_session(session_id, false)
+        .await
+        .internal_err()?
+        .container
+        .is_some()
+    {
+        return Err(invalid(
+            "Document attachments are not supported in container sessions",
+        ));
     }
     let (encoded, id, reuse) = match encoded.split_once('?') {
         Some((name, query)) => {
@@ -212,19 +220,39 @@ mod tests {
         let existing = uuid::Uuid::new_v4();
         let upload = pdf(&format!("report.pdf?id={existing}"), b"report");
         prepare_prompt(&sessions, &id, &[upload]).await.unwrap();
-        sessions.update(&id).container(Some(crate::agents::Container::new("isolated"))).apply().await.unwrap();
+        sessions
+            .update(&id)
+            .container(Some(crate::agents::Container::new("isolated")))
+            .apply()
+            .await
+            .unwrap();
 
         let fresh = uuid::Uuid::new_v4();
         for resource in [
             pdf(&format!("report.pdf?id={fresh}"), b"new"),
             pdf(&format!("report.pdf?ref={existing}"), b""),
         ] {
-            let error = prepare_prompt(&sessions, &id, &[resource]).await.expect_err("container must reject document");
-            assert_eq!(error.data.unwrap(), "Document attachments are not supported in container sessions");
+            let error = prepare_prompt(&sessions, &id, &[resource])
+                .await
+                .expect_err("container must reject document");
+            assert_eq!(
+                error.data.unwrap(),
+                "Document attachments are not supported in container sessions"
+            );
         }
-        assert!(sessions.storage().resolve_attachment(&id, fresh).await.is_err());
+        assert!(sessions
+            .storage()
+            .resolve_attachment(&id, fresh)
+            .await
+            .is_err());
         let text = ContentBlock::Text(agent_client_protocol::schema::v1::TextContent::new("hello"));
-        assert_eq!(prepare_prompt(&sessions, &id, &[text]).await.unwrap().as_concat_text(), "hello");
+        assert_eq!(
+            prepare_prompt(&sessions, &id, &[text])
+                .await
+                .unwrap()
+                .as_concat_text(),
+            "hello"
+        );
     }
 
     #[tokio::test]
@@ -274,8 +302,21 @@ mod tests {
                 .await
                 .is_err()
         );
+        let reply = Message::assistant().with_text("read").with_inference(
+            crate::conversation::message::InferenceMetadata {
+                provider: "claude-acp".into(),
+                requested_model: "default".into(),
+                resolved_model: None,
+                provider_session_id: Some("native-source".into()),
+            },
+        );
+        sessions.add_message(&source, &reply).await.unwrap();
         let fork = sessions.copy_session(&source, "fork".into()).await.unwrap();
-        let fork_path = file_path(&fork.conversation.unwrap().messages()[0]);
+        let transcript = fork.conversation.unwrap();
+        assert_eq!(crate::agents::latest_provider_session_id(transcript.messages(), "claude-acp"), None);
+        let original = sessions.get_session(&source, true).await.unwrap().conversation.unwrap();
+        assert_eq!(crate::agents::latest_provider_session_id(original.messages(), "claude-acp"), Some("native-source"));
+        let fork_path = file_path(&transcript.messages()[0]);
         assert_ne!(file_path(&msg), fork_path);
         sessions.truncate_conversation(&source, 0).await.unwrap();
         let edit = prepare_prompt(&sessions, &source, &reference)
