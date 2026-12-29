@@ -3365,6 +3365,16 @@ print(\"hello, world\")
     }
 
     #[test]
+    fn acp_binary_attachment_baseline() {
+        let prompt: Vec<ContentBlock> = serde_json::from_value(serde_json::json!([
+            {"type":"resource","resource":{"uri":"attachment:///report.pdf","mimeType":"application/pdf","blob":"JVBERg=="}}
+        ])).unwrap();
+        let message = AcpConnection::convert_acp_prompt_to_message(&prompt);
+        assert!(message.content.is_empty(), "baseline no longer drops the blob");
+        println!("Old converter produced zero content blocks for a PDF");
+    }
+
+    #[test]
     fn convert_acp_prompt_preserves_directory_resource_link() {
         let directory = tempfile::tempdir().unwrap();
         let uri = Url::from_directory_path(directory.path())

@@ -1,0 +1,33 @@
+name: Check ACP file transfer
+on:
+  push:
+    branches: [verify/acp-13790]
+permissions:
+  contents: read
+env:
+  GOOSE_DISABLE_KEYRING: '1'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+  RUSTFLAGS: '-D warnings'
+  CARGO_TERM_COLOR: never
+jobs:
+  server:
+    if: github.repository == 'jabrailkhalil/goose'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
+        with:
+          components: rustfmt,clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: goose-acp-files
+          cache-on-failure: true
+      - run: cargo test --locked -p goose --lib acp_binary_attachment_baseline -- --nocapture | tee "$RUNNER_TEMP/receipt"
+        shell: bash
+      - run: grep -F 'Old converter produced zero content blocks for a PDF' "$RUNNER_TEMP/receipt"
