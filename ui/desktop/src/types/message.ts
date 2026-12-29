@@ -310,7 +310,19 @@ export function withAttachmentLabel(message: Message, attachment?: FileAttachmen
   };
 }
 
+// Keep failed uploads out of the serializable transcript. Dropping the optimistic
+// message also releases its bytes.
+const failedUploads = new WeakMap<Message, FileAttachment>();
+
+export function rememberFailedUpload(message: Message, attachment: FileAttachment) {
+  if (attachment.data !== undefined && attachedDocument(message)?.id === attachment.id) {
+    failedUploads.set(message, attachment);
+  }
+}
+
 export function attachedDocument(message: Message): FileAttachment | undefined {
+  const failed = failedUploads.get(message);
+  if (failed) return failed;
   for (const content of message.content) {
     if (content.type !== 'text') continue;
     const doc = content._meta?.['goose/document'];
@@ -372,7 +384,9 @@ export function getEditableContent(message: Message) {
   return getTextAndImageContent({
     ...message,
     content: message.content.filter(
-      (part) => part.type !== 'text' || (!part._meta?.['goose/document'] && !part._meta?.['goose/attachment'])
+      (part) =>
+        part.type !== 'text' ||
+        (!part._meta?.['goose/document'] && !part._meta?.['goose/attachment'])
     ),
   });
 }

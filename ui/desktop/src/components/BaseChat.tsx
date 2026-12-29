@@ -23,12 +23,7 @@ import { useNavigation } from '../hooks/useNavigation';
 import { RecipeHeader } from './RecipeHeader';
 import type { Recipe } from '../recipe';
 import RecipeActivities from './recipes/RecipeActivities';
-import {
-  getEditableContent,
-  type ImageData,
-  type Message,
-  type UserInput,
-} from '../types/message';
+import { getEditableContent, type ImageData, type Message, type UserInput } from '../types/message';
 import { useAutoSubmit } from '../hooks/useAutoSubmit';
 import { Goose } from './icons';
 import EnvironmentBadge from './GooseSidebar/EnvironmentBadge';

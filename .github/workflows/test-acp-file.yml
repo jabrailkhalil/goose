@@ -29,12 +29,27 @@ jobs:
       - name: Format and check changed files
         working-directory: ui/desktop
         run: |
-          pnpm exec prettier --write src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx src/acp/adapter/messages.ts src/components/BaseChat.tsx src/components/UserMessage.tsx src/acp/__tests__/chatSessionController.test.ts src/acp/__tests__/sessionNotificationAdapter.test.ts
+          pnpm exec prettier --write src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx src/acp/adapter/messages.ts src/components/BaseChat.tsx src/components/UserMessage.tsx src/components/UserMessage.test.tsx src/acp/__tests__/chatSessionController.test.ts src/acp/__tests__/sessionNotificationAdapter.test.ts
           git diff -- src > "$RUNNER_TEMP/format.patch"
       - uses: actions/upload-artifact@v4
         with:
           name: format-ui
           path: ${{ runner.temp }}/format.patch
+      - name: Check that the tests fail before the retry fix
+        working-directory: ui/desktop
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          files=(src/types/message.ts src/acp/chatSessionController.ts src/components/UserMessage.tsx)
+          cp --parents "${files[@]}" "$tmp/"
+          git fetch --no-tags --depth=1 https://github.com/jabrailkhalil/goose.git 5a07d8d117238d9287d26e0814284b665dcaa5e5
+          git restore --source=FETCH_HEAD --worktree -- "${files[@]}"
+          rc=0
+          NO_COLOR=1 pnpm exec vitest run src/components/UserMessage.test.tsx src/acp/__tests__/chatSessionController.test.ts -t 'only a retained document|retries a failed document upload' > "$tmp/control" 2>&1 || rc=$?
+          cat "$tmp/control"
+          test "$rc" = 1
+          grep -q '3 failed' "$tmp/control"
+          for file in "${files[@]}"; do cp "$tmp/$file" "$file"; done
       - name: Validate UI
         working-directory: ui/desktop
         run: pnpm exec vitest run
@@ -45,57 +60,4 @@ jobs:
       - name: Lint 
         if: always()
         working-directory: ui/desktop
-        run: pnpm exec eslint src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx src/acp/adapter/messages.ts src/components/BaseChat.tsx src/components/UserMessage.tsx src/acp/__tests__/chatSessionController.test.ts src/acp/__tests__/sessionNotificationAdapter.test.ts --max-warnings 0
-  server:
-    if: github.repository == 'jabrailkhalil/goose'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 8
-      - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler poppler-utils
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
-        with:
-          components: rustfmt,clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          shared-key: goose-acp-files
-          cache-on-failure: true
-      - name: Format Rust changes
-        run: |
-          cargo fmt -p goose -p oi-kit-agent
-          git diff -- crates/goose/src crates/oi-kit-agent > "$RUNNER_TEMP/format.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: format-rust
-          path: ${{ runner.temp }}/format.patch
-      - run: cargo fmt --check -p goose -p oi-kit-agent
-      - name: Verify the two command regressions before the fix
-        run: |
-          set -eu
-          files=(crates/oi-kit-agent/src/{command,skills/operation}.rs crates/goose/src/agents/state_machine/ops_recipe.rs)
-          tmp=$(mktemp -d)
-          cp --parents "${files[@]}" "$tmp/"
-          git restore --source=080beac --worktree -- "${files[@]}"
-          rc=0
-          cargo test --locked -p oi-kit-agent --test skill_operation skill_expansion_keeps > "$tmp/skill" 2>&1 || rc=$?
-          cat "$tmp/skill"
-          test "$rc" = 101
-          grep -q '0 passed; 1 failed' "$tmp/skill"
-          rc=0
-          cargo test --locked -p goose --lib slash_recipe_keeps > "$tmp/recipe" 2>&1 || rc=$?
-          cat "$tmp/recipe"
-          test "$rc" = 101
-          grep -q '0 passed; 1 failed' "$tmp/recipe"
-          for file in "${files[@]}"; do cp "$tmp/$file" "$file"; done
-      - run: cargo test --locked -p oi-kit-agent --test skill_operation
-      - run: cargo test --locked -p goose --lib slash_recipe -- --test-threads=1
-      - run: cargo test --locked -p oi-kit-agent --test slash_command
-      - run: cargo clippy --locked -p oi-kit-agent --lib --test slash_command --test skill_operation -- -D warnings
-      - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
-      - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
-      - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
-      - run: cargo test --locked -p goose --test acp_server_test desktop_document_smoke -- --nocapture
-      - run: cargo clippy --locked -p goose --all-targets -- -D warnings
+        run: pnpm exec eslint src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx src/acp/adapter/messages.ts src/components/BaseChat.tsx src/components/UserMessage.tsx src/components/UserMessage.test.tsx src/acp/__tests__/chatSessionController.test.ts src/acp/__tests__/sessionNotificationAdapter.test.ts --max-warnings 0

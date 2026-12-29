@@ -53,7 +53,9 @@ export function applyContentChunk(
 
     if (content.type === 'text' && content._meta?.['goose/document']) {
       // A locally drawn steer already has its label when the server echoes it.
-      if (!existing.content.some((part) => part.type === 'text' && part._meta?.['goose/document'])) {
+      if (
+        !existing.content.some((part) => part.type === 'text' && part._meta?.['goose/document'])
+      ) {
         existing.content.push(content);
       }
       return messagesChangeWithLocalSteerConfirmation(state, existing, gooseMeta.steer);
@@ -95,7 +97,13 @@ export function applyContentChunk(
     applyInferenceMeta(message, gooseMeta);
     state.messages.push(message);
     // A steer this client never drew still streams; the next chunk appends to this one.
-    if (gooseMeta.steer && role === 'user' && messageId && content.type === 'text' && !content._meta?.['goose/document']) {
+    if (
+      gooseMeta.steer &&
+      role === 'user' &&
+      messageId &&
+      content.type === 'text' &&
+      !content._meta?.['goose/document']
+    ) {
       state.localSteerTextByMessageId.set(messageId, content.text);
     }
   }

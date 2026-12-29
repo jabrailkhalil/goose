@@ -13,8 +13,15 @@ it('recalls only editable text from a command sent with a document', () => {
   const doc = { id: 'file', name: 'report.pdf', mimeType: 'application/pdf' };
   const sent = withAttachmentLabel(message, doc);
   expect(getEditableContent(sent).textContent).toBe('/clear');
-  expect(getEditableContent(withAttachmentLabel({ ...message, content: [] }, doc)).textContent).toBe('');
-  expect(getEditableContent({ ...message, content: [{ type: 'text', text: 'Attached file: report.pdf' }] }).textContent).toBe('Attached file: report.pdf');
+  expect(
+    getEditableContent(withAttachmentLabel({ ...message, content: [] }, doc)).textContent
+  ).toBe('');
+  expect(
+    getEditableContent({
+      ...message,
+      content: [{ type: 'text', text: 'Attached file: report.pdf' }],
+    }).textContent
+  ).toBe('Attached file: report.pdf');
 });
 
 describe('messageToAcpPromptContent', () => {

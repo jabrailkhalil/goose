@@ -30,7 +30,8 @@ pub(crate) fn command_input(message: &Message) -> std::borrow::Cow<'_, Message> 
 pub fn expanded_prompt(kickoff: &Message, text: String) -> Message {
     let mut prompt = Message::user().with_text(text).with_visibility(false, true);
     for block in &kickoff.content {
-        if matches!(block, MessageContent::Text(reference) if reference.meta.as_ref().is_some_and(|meta| meta.0.contains_key("goose/attachment"))) {
+        if matches!(block, MessageContent::Text(reference) if reference.meta.as_ref().is_some_and(|meta| meta.0.contains_key("goose/attachment")))
+        {
             prompt.content.push(block.clone());
         }
     }
