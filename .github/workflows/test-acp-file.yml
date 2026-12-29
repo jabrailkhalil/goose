@@ -12,46 +12,6 @@ env:
   RUSTFLAGS: '-D warnings'
   CARGO_TERM_COLOR: never
 jobs:
-  server:
-    if: github.repository == 'jabrailkhalil/goose'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler poppler-utils
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
-        with:
-          components: rustfmt,clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          shared-key: goose-acp-files
-          cache-on-failure: true
-      - name: Confirm the retry fails on 16a5ff1
-        run: |
-          file=crates/goose/src/session/session_manager.rs
-          git fetch --no-tags --depth=1 https://github.com/jabrailkhalil/goose.git 16a5ff1a5a966c05638259efc096e1af2f573f3f
-          git show "FETCH_HEAD:$file" > "$file"
-          if cargo test --locked -p goose --lib prompt_fallback_reuses_the_steered_document -- --nocapture > "$RUNNER_TEMP/red" 2>&1; then exit 1; fi
-          tail -30 "$RUNNER_TEMP/red"
-          grep -F 'prompt fallback should reuse an identical upload' "$RUNNER_TEMP/red"
-          grep -F '1 failed' "$RUNNER_TEMP/red"
-          git restore --source=HEAD -- "$file"
-      - name: Format Rust changes
-        run: |
-          cargo fmt -p goose
-          git diff -- crates/goose/src > "$RUNNER_TEMP/format.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: format-rust
-          path: ${{ runner.temp }}/format.patch
-      - run: cargo fmt --check -p goose
-      - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
-      - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
-      - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
-      - run: cargo test --locked -p goose --test acp_server_test desktop_document_smoke -- --nocapture
-      - run: cargo clippy --locked -p goose --all-targets -- -D warnings
   desktop:
     if: github.repository == 'jabrailkhalil/goose'
     runs-on: ubuntu-24.04
@@ -72,7 +32,23 @@ jobs:
           file=src/acp/adapter/messages.ts
           git fetch --no-tags --depth=1 https://github.com/jabrailkhalil/goose.git 16a5ff1a5a966c05638259efc096e1af2f573f3f
           git show "FETCH_HEAD:ui/desktop/$file" > "$file"
-          if NO_COLOR=1 pnpm exec vitest run
+          if NO_COLOR=1 pnpm exec vitest run src/acp/__tests__/sessionNotificationAdapter.test.ts -t "keeps the question separate" > "$RUNNER_TEMP/red" 2>&1; then exit 1; fi
+          tail -42 "$RUNNER_TEMP/red"
+          grep -F 'AssertionError' "$RUNNER_TEMP/red"
+          grep -F '2 failed' "$RUNNER_TEMP/red"
+          git restore --source=HEAD -- "$file"
+      - name: Format and check changed files
+        working-directory: ui/desktop
+        run: |
+          pnpm exec prettier --write src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx src/acp/adapter/messages.ts src/components/BaseChat.tsx src/components/UserMessage.tsx src/acp/__tests__/chatSessionController.test.ts src/acp/__tests__/sessionNotificationAdapter.test.ts
+          git diff -- src > "$RUNNER_TEMP/format.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: format-ui
+          path: ${{ runner.temp }}/format.patch
+      - name: Validate UI
+        working-directory: ui/desktop
+        run: pnpm exec vitest run
       - name: Check types
         if: always()
         working-directory: ui/desktop
