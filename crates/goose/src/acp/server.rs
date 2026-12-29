@@ -749,7 +749,11 @@ fn rmcp_audience_annotations(annotations: Option<&Annotations>) -> Option<RmcpAn
 
 fn acp_message_text(text: &RmcpTextContent) -> Option<TextContent> {
     // The model's file reference must never become a live user-visible chunk.
-    if text.meta.as_ref().is_some_and(|meta| meta.0.contains_key("goose/attachment")) {
+    if text
+        .meta
+        .as_ref()
+        .is_some_and(|meta| meta.0.contains_key("goose/attachment"))
+    {
         return None;
     }
     let mut tc = TextContent::new(text.text.clone());
