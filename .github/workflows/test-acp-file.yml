@@ -38,6 +38,6 @@ jobs:
           path: ${{ runner.temp }}/format.patch
       - run: cargo fmt --check -p goose
       - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
-      - run: cargo test --locked -p goose --lib acp::server:: -- --test-threads=2
-      - run: cargo test --locked -p goose --lib session::session_manager:: -- --test-threads=2
+      - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
+      - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
       - run: cargo clippy --locked -p goose --all-targets -- -D warnings
