@@ -441,7 +441,11 @@ export default function ChatInput({
 
       if (shouldProcessQueue) {
         LocalMessageStorage.addMessage(messageToSend.content);
-        handleSubmit({ msg: messageToSend.content, images: messageToSend.images, attachment: messageToSend.attachment });
+        handleSubmit({
+          msg: messageToSend.content,
+          images: messageToSend.images,
+          attachment: messageToSend.attachment,
+        });
         if (shouldSendAfterStop) {
           clearPendingSendAfterStop(messageToSend.id);
         }
@@ -597,11 +601,17 @@ export default function ChatInput({
   );
   const documents = allDroppedFiles.filter((file) => file.blob !== undefined && !file.error);
   const selectedFile = documents[0];
-  const attachment = useMemo(() => selectedFile?.blob === undefined ? undefined : {
-    name: selectedFile.name,
-    mimeType: selectedFile.type || 'application/octet-stream',
-    data: selectedFile.blob,
-  }, [selectedFile]);
+  const attachment = useMemo(
+    () =>
+      selectedFile?.blob === undefined
+        ? undefined
+        : {
+            name: selectedFile.name,
+            mimeType: selectedFile.type || 'application/octet-stream',
+            data: selectedFile.blob,
+          },
+    [selectedFile]
+  );
   const tooManyDocuments = documents.length > 1;
 
   const imageCount =
@@ -1079,7 +1089,7 @@ export default function ChatInput({
         content: contentToQueue,
         timestamp: Date.now(),
         images: imageData,
-      attachment,
+        attachment,
       };
 
       // Add the interruption message to the front of the queue so it gets sent first
@@ -1395,7 +1405,11 @@ export default function ChatInput({
     if (!isSubmissionBusy) {
       setQueuedMessages((prev) => removeQueuedMessage(prev, messageId));
       LocalMessageStorage.addMessage(messageToSend.content);
-      handleSubmit({ msg: messageToSend.content, images: messageToSend.images, attachment: messageToSend.attachment });
+      handleSubmit({
+        msg: messageToSend.content,
+        images: messageToSend.images,
+        attachment: messageToSend.attachment,
+      });
       return;
     }
 
@@ -1442,7 +1456,11 @@ export default function ChatInput({
           return newQueue;
         });
         LocalMessageStorage.addMessage(messageToSend.content);
-        handleSubmit({ msg: messageToSend.content, images: messageToSend.images, attachment: messageToSend.attachment });
+        handleSubmit({
+          msg: messageToSend.content,
+          images: messageToSend.images,
+          attachment: messageToSend.attachment,
+        });
         return;
       }
     }
@@ -1466,7 +1484,11 @@ export default function ChatInput({
     if (!isSubmissionBusy && !queueProcessingBlocked && queuedMessages.length > 0) {
       const nextMessage = queuedMessages[0];
       LocalMessageStorage.addMessage(nextMessage.content);
-      handleSubmit({ msg: nextMessage.content, images: nextMessage.images, attachment: nextMessage.attachment });
+      handleSubmit({
+        msg: nextMessage.content,
+        images: nextMessage.images,
+        attachment: nextMessage.attachment,
+      });
       setQueuedMessages((prev) => {
         const newQueue = prev.slice(1);
         // If queue becomes empty after processing, clear the paused state

@@ -29,7 +29,7 @@ jobs:
       - name: Format and check changed files
         working-directory: ui/desktop
         run: |
-          pnpm exec prettier --write src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts
+          pnpm exec prettier --write src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx
           git diff -- src > "$RUNNER_TEMP/format.patch"
       - uses: actions/upload-artifact@v4
         with:
@@ -45,4 +45,4 @@ jobs:
       - name: Lint 
         if: always()
         working-directory: ui/desktop
-        run: pnpm exec eslint src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts --max-warnings 0
+        run: pnpm exec eslint src/hooks/useFileDrop.test.tsx src/components/ChatInput.test.tsx src/acp/__tests__/prompt.test.ts src/components/ChatInput.tsx src/hooks/useFileDrop.ts src/components/MessageQueue.tsx src/types/message.ts src/components/Hub.tsx src/hooks/useChatSession.ts src/acp/chatSessionController.ts src/acp/prompt.ts src/hooks/useChatSession.test.tsx --max-warnings 0

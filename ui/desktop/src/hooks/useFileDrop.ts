@@ -121,9 +121,7 @@ export const useFileDrop = () => {
                 : { blob: dataUrl.slice(dataUrl.indexOf(',') + 1) };
               setDroppedFiles((prev) =>
                 prev.map((f) =>
-                  f.id === droppedFile.id
-                    ? { ...f, ...content, isLoading: false }
-                    : f
+                  f.id === droppedFile.id ? { ...f, ...content, isLoading: false } : f
                 )
               );
             } catch (compressionError) {

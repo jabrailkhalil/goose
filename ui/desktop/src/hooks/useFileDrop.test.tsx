@@ -51,9 +51,14 @@ describe('useFileDrop', () => {
     setExternalBackend(true);
     const { result } = renderHook(() => useFileDrop(), { wrapper: IntlTestWrapper });
     await act(() => result.current.handleDrop(dropEvent([pdf, png])));
-    await waitFor(() => expect(result.current.droppedFiles[0]).toMatchObject({
-      name: 'report.pdf', path: '', blob: btoa('%PDF'), isLoading: false,
-    }));
+    await waitFor(() =>
+      expect(result.current.droppedFiles[0]).toMatchObject({
+        name: 'report.pdf',
+        path: '',
+        blob: window.btoa('%PDF'),
+        isLoading: false,
+      })
+    );
     expect(result.current.droppedFiles[1].isImage).toBe(true);
     expect(window.electron.getPathForFile).not.toHaveBeenCalled();
     expect(result.current.rejectUnsupportedFiles([pdf])).toEqual([]);
@@ -68,7 +73,10 @@ describe('useFileDrop', () => {
     const tooBig = new File([], 'large');
     Object.defineProperty(atLimit, 'size', { value: limit });
     Object.defineProperty(tooBig, 'size', { value: limit + 1 });
-    expect(result.current.rejectUnsupportedFiles([tooBig, atLimit, pdf, png])).toEqual([atLimit, png]);
-    expect(toastError).toHaveBeenCalledWith(expect.objectContaining({msg:'large, report.pdf'}));
+    expect(result.current.rejectUnsupportedFiles([tooBig, atLimit, pdf, png])).toEqual([
+      atLimit,
+      png,
+    ]);
+    expect(toastError).toHaveBeenCalledWith(expect.objectContaining({ msg: 'large, report.pdf' }));
   });
 });

@@ -43,11 +43,17 @@ export async function acpSteerSession(
   return client.goose.sessionSteer_unstable({
     sessionId,
     expectedRunId,
-    prompt: messageToAcpPromptContent(message, attachment) as unknown as SteerSessionRequest_unstable['prompt'],
+    prompt: messageToAcpPromptContent(
+      message,
+      attachment
+    ) as unknown as SteerSessionRequest_unstable['prompt'],
   });
 }
 
-export function messageToAcpPromptContent(message: Message, attachment?: FileAttachment): ContentBlock[] {
+export function messageToAcpPromptContent(
+  message: Message,
+  attachment?: FileAttachment
+): ContentBlock[] {
   const prompt: ContentBlock[] = [];
 
   for (const content of message.content) {
