@@ -1,0 +1,37 @@
+name: Desktop ACP message boundary
+on:
+  push:
+    branches: [verify/13790-acp-size]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'jabrailkhalil/goose'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run a loopback-only Desktop transport probe
+        working-directory: transport-probe
+        run: |
+          set -eu
+          curl --retry 3 -fsSL https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose-x86_64-unknown-linux-gnu.tar.gz -o goose.tar.gz
+          echo 'a0a1f491f9adf74ed78ba81c0b75465aac3d7ff41dade4ff38c818336ad36b00  goose.tar.gz' | sha256sum -c -
+          tar xzf goose.tar.gz
+          ./goose --version
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund @agentclientprotocol/sdk@2.9.1 zod@4.6.7 esbuild@0.27.3 electron@45.4.1
+          node node_modules/electron/install.js
+          node_modules/.bin/esbuild client.mjs --bundle --platform=browser --outfile=browser.js
+          export GOOSE_DISABLE_KEYRING=1 GOOSE_SERVER__SECRET_KEY="$(openssl rand -hex 24)"
+          ./goose serve --host 127.0.0.1 --port 3284 > /tmp/serve.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do
+            if curl -s -o /dev/null http://127.0.0.1:3284/status; then break; fi
+            sleep 1
+          done
+          kill -0 "$pid"
+          xvfb-run -a node_modules/.bin/electron main.cjs
