@@ -135,9 +135,13 @@ fn replay_conversation_to_client(
             match content_item {
                 MessageContent::Text(text) => {
                     let mut tc = TextContent::new(text.text.clone());
-                    if let Some(document) = text.meta.as_ref().and_then(|meta| meta.0.get("goose/document")) {
+                    if let Some(document) = text
+                        .meta
+                        .as_ref()
+                        .and_then(|meta| meta.0.get("goose/document"))
+                    {
                         let mut meta = Meta::new();
-                        meta.insert("goose/document".into(),document.clone());
+                        meta.insert("goose/document".into(), document.clone());
                         tc = tc.meta(meta);
                     }
                     if let Some(audience) =
