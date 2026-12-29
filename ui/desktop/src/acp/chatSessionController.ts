@@ -329,10 +329,13 @@ async function updateMessage(
     const updatedUserMessage = createUserMessage(newContent, retainedImages);
 
     const attachment = attachedDocument(message);
-    const messagesForUI = [...truncatedMessages, withAttachmentLabel(updatedUserMessage, attachment)];
+    const messagesForUI = [
+      ...truncatedMessages,
+      withAttachmentLabel(updatedUserMessage, attachment),
+    ];
     acpChatSessionActions.setMessages(sessionId, messagesForUI);
 
-    await submitMessage(sessionId, updatedUserMessage, {...options, attachment});
+    await submitMessage(sessionId, updatedUserMessage, { ...options, attachment });
   } catch (error) {
     acpChatSessionActions.setChatState(sessionId, ChatState.Idle);
     throw error;

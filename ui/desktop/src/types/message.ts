@@ -301,17 +301,30 @@ export function withAttachmentLabel(message: Message, attachment?: FileAttachmen
   if (!attachment) return message;
   const { id, name, mimeType } = attachment;
   const text = `\nAttached file: ${name} (${mimeType})`;
-  return { ...message, content: [...message.content, { type: 'text', text, _meta: { 'goose/document': { id, name, mimeType } } }] };
+  return {
+    ...message,
+    content: [
+      ...message.content,
+      { type: 'text', text, _meta: { 'goose/document': { id, name, mimeType } } },
+    ],
+  };
 }
 
 export function attachedDocument(message: Message): FileAttachment | undefined {
   for (const content of message.content) {
     if (content.type !== 'text') continue;
     const doc = content._meta?.['goose/document'];
-    if (doc && typeof doc === 'object' && 'id' in doc && typeof doc.id === 'string'
-      && 'name' in doc && typeof doc.name === 'string'
-      && 'mimeType' in doc && typeof doc.mimeType === 'string') {
-      return {id: doc.id, name: doc.name, mimeType: doc.mimeType};
+    if (
+      doc &&
+      typeof doc === 'object' &&
+      'id' in doc &&
+      typeof doc.id === 'string' &&
+      'name' in doc &&
+      typeof doc.name === 'string' &&
+      'mimeType' in doc &&
+      typeof doc.mimeType === 'string'
+    ) {
+      return { id: doc.id, name: doc.name, mimeType: doc.mimeType };
     }
   }
   return undefined;

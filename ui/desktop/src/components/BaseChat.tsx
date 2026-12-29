@@ -393,7 +393,11 @@ export default function BaseChat({
       navigate(`/pair?${params.toString()}`, {
         state: {
           disableAnimation: true,
-          initialMessage: { msg: editedMessage, images: editedImages, attachment: customEvent.detail.attachment },
+          initialMessage: {
+            msg: editedMessage,
+            images: editedImages,
+            attachment: customEvent.detail.attachment,
+          },
         },
       });
     };

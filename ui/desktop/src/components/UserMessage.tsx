@@ -107,9 +107,16 @@ function UserMessage({ message, onMessageUpdate }: UserMessageProps) {
   const [error, setError] = useState<string | null>(null);
 
   const attachment = attachedDocument(message);
-  const { textContent, imagePaths } = getTextAndImageContent(attachment ? {
-    ...message, content: message.content.filter((part) => part.type !== 'text' || !part._meta?.['goose/document'])
-  } : message);
+  const { textContent, imagePaths } = getTextAndImageContent(
+    attachment
+      ? {
+          ...message,
+          content: message.content.filter(
+            (part) => part.type !== 'text' || !part._meta?.['goose/document']
+          ),
+        }
+      : message
+  );
   const timestamp = formatMessageTimestamp(message.created);
   const messageDir = getTextDirection(textContent) ?? undefined;
   const editDir = getTextDirection(editContent) ?? undefined;
@@ -237,7 +244,11 @@ function UserMessage({ message, onMessageUpdate }: UserMessageProps) {
   return (
     <div className="w-full mt-[16px] opacity-0 animate-[appear_150ms_ease-in_forwards]">
       <div className="flex flex-col group">
-        {attachment && <div className="text-sm text-text-secondary break-all">{attachment.name} ({attachment.mimeType})</div>}
+        {attachment && (
+          <div className="text-sm text-text-secondary break-all">
+            {attachment.name} ({attachment.mimeType})
+          </div>
+        )}
         {isEditing ? (
           <div className="w-full max-w-4xl mx-auto text-text-primary rounded-xl border border-border-primary shadow-lg py-4 px-4 my-2 transition-all duration-200 ease-in-out">
             <textarea
