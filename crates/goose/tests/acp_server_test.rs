@@ -2290,3 +2290,63 @@ fn test_mcp_header_is_sent_but_not_stored() {
         }
     });
 }
+
+#[test]
+fn desktop_document_smoke() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    run_test(async {
+        let data = tempfile::tempdir().unwrap();
+        let wd = tempfile::tempdir().unwrap();
+        let pdf = include_bytes!("../../goose-mcp/src/computercontroller/tests/data/test.pdf");
+        let text = ContentBlock::Text(TextContent::new("/desktop-only/reports/report.pdf"));
+        let doc: ContentBlock = serde_json::from_value(serde_json::json!({
+            "type":"resource",
+            "resource":{"uri":"goose-attachment:///report.pdf", "mimeType":"application/pdf", "blob":STANDARD.encode(pdf)}
+        })).unwrap();
+        let fixture = include_str!("acp_test_data/openai_basic.txt");
+        let open = |patterns: Vec<String>| {
+            let root = data.path().to_path_buf();
+            async move {
+                let expected = <AcpServerConnection as Connection>::expected_session_id();
+                let openai = OpenAiFixture::new(patterns.into_iter().map(|p| (p,fixture)).collect(),expected.clone()).await;
+                let conn = <AcpServerConnection as Connection>::new(TestConnectionConfig {data_root:root,..Default::default()}, openai).await;
+                (conn,expected)
+            }
+        };
+        let (conn,expected) = open(vec!["/desktop-only/reports/report.pdf".into(), "User attached file:".into()]).await;
+        let session=conn.cx().send_request(NewSessionRequest::new(wd.path())).block_task().await.unwrap().session_id;
+        expected.set(&session.0);
+        let sessions=SessionManager::new(data.path().to_path_buf());
+        for prompt in [vec![text],vec![doc]] {
+            let answer=conn.cx().send_request(PromptRequest::new(session.clone(),prompt.clone())).block_task().await.unwrap();
+            assert_eq!(answer.stop_reason, StopReason::EndTurn);
+            let restored=sessions.get_session(&session.0,true).await.unwrap().conversation.unwrap();
+            let saved = serde_json::to_string(&restored).unwrap();
+            assert!(!saved.contains(&STANDARD.encode(pdf)));
+            if matches!(prompt[0],ContentBlock::Text(_)) {
+                assert!(!saved.contains("goose/attachment"));
+                println!("Desktop path alone: no attachment");
+            }
+        }
+        drop(conn);
+        let restored=sessions.get_session(&session.0,true).await.unwrap().conversation.unwrap();
+        let file = restored.messages().iter().flat_map(|m| &m.content).find_map(|c| {
+            let goose::conversation::message::MessageContent::Text(t)=c else {return None;};
+            t.meta.as_ref()?.0.get("goose/attachment")?.get("path")?.as_str().map(std::path::PathBuf::from)
+        }).unwrap();
+        let (conn,expected) = open(vec![file.to_str().unwrap().into()]).await;
+        expected.set(&session.0);
+        conn.cx().send_request(LoadSessionRequest::new(session.clone(),wd.path())).block_task().await.unwrap();
+        let answer=conn.cx().send_request(PromptRequest::new(session.clone(),vec![ContentBlock::Text(TextContent::new("Inspect the attached document again"))])).block_task().await.unwrap();
+        assert_eq!(answer.stop_reason,StopReason::EndTurn);
+        assert!(file.starts_with(data.path()));
+        assert_eq!(std::fs::read(&file).unwrap(),pdf);
+        let text=std::process::Command::new("pdftotext").arg(&file).arg("-").output().unwrap();
+        assert!(text.status.success() && text.stdout.len()>5);
+        println!("New connection: model request contains backend path, PDF identical ({} bytes), {} text bytes extracted",pdf.len(),text.stdout.len());
+        drop(conn);
+        sessions.delete_session(&session.0).await.unwrap();
+        assert!(!file.exists());
+        println!("Session deleted: PDF removed");
+    });
+}

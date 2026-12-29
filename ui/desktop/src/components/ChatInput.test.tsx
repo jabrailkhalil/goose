@@ -184,7 +184,11 @@ describe('ChatInput attachment picker', () => {
         expect(handleSubmit).toHaveBeenCalledWith({
           msg: 'Compare these files',
           images: [{ mimeType: 'image/png', data: window.btoa('chart.png') }],
-          attachment: { name: 'report.pdf', mimeType: 'application/pdf', data: window.btoa('report') },
+          attachment: {
+            name: 'report.pdf',
+            mimeType: 'application/pdf',
+            data: window.btoa('report'),
+          },
         })
       );
       expect(handleSubmit).toHaveBeenCalledOnce();

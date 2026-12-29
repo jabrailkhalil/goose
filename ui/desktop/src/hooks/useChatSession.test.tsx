@@ -82,7 +82,10 @@ describe('useChatSession handleSubmit', () => {
     );
     const message = mocks.submitMessage.mock.calls[0][1];
     expect(mocks.setMessages).toHaveBeenCalledWith('sess-1', [
-      { ...message, content: [{ type: 'text', text: 'Attached file: report.pdf (application/pdf)' }] },
+      {
+        ...message,
+        content: [{ type: 'text', text: 'Attached file: report.pdf (application/pdf)' }],
+      },
     ]);
   });
 
