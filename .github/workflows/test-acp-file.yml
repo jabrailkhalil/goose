@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler poppler-utils
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
         with:
@@ -30,13 +31,28 @@ jobs:
           cache-on-failure: true
       - name: Format Rust changes
         run: |
-          cargo fmt -p goose
-          git diff -- crates/goose/src > "$RUNNER_TEMP/format.patch"
+          cargo fmt -p goose -p oi-kit-agent
+          git diff -- crates/goose/src crates/oi-kit-agent > "$RUNNER_TEMP/format.patch"
       - uses: actions/upload-artifact@v4
         with:
           name: format-rust
           path: ${{ runner.temp }}/format.patch
-      - run: cargo fmt --check -p goose
+      - run: cargo fmt --check -p goose -p oi-kit-agent
+      - name: Confirm both regressions against the previous dispatchers
+        run: |
+          set -eu
+          files=(crates/oi-kit-agent/src/{command,bang_command,slash_command}.rs)
+          tmp=$(mktemp -d)
+          cp "${files[@]}" "$tmp/"
+          git restore --source=HEAD^ --worktree -- "${files[@]}"
+          rc=0
+          cargo test --locked -p oi-kit-agent --test slash_command dispatch_ignores > "$tmp/control" 2>&1 || rc=$?
+          cat "$tmp/control"
+          test "$rc" = 101
+          grep -q '0 passed; 2 failed' "$tmp/control"
+          cp "$tmp/"*.rs crates/oi-kit-agent/src/
+      - run: cargo test --locked -p oi-kit-agent --test slash_command
+      - run: cargo clippy --locked -p oi-kit-agent --lib --test slash_command -- -D warnings
       - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
       - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
       - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
