@@ -24,7 +24,7 @@ import { RecipeHeader } from './RecipeHeader';
 import type { Recipe } from '../recipe';
 import RecipeActivities from './recipes/RecipeActivities';
 import {
-  getTextAndImageContent,
+  getEditableContent,
   type ImageData,
   type Message,
   type UserInput,
@@ -290,7 +290,7 @@ export default function BaseChat({
     return messages
       .reduce<string[]>((history, message) => {
         if (message.role === 'user') {
-          const text = getTextAndImageContent(message).textContent.trim();
+          const text = getEditableContent(message).textContent.trim();
           if (text) {
             history.push(text);
           }
