@@ -1,60 +1,41 @@
-name: Check ACP file transfer
+name: Verify generated ACP artifacts
 on:
   push:
     branches: [verify/acp-13790]
 permissions:
   contents: read
-env:
-  GOOSE_DISABLE_KEYRING: '1'
-  CARGO_PROFILE_DEV_DEBUG: '0'
-  CARGO_PROFILE_TEST_DEBUG: '0'
-  CARGO_INCREMENTAL: '0'
-  RUSTFLAGS: '-D warnings'
-  CARGO_TERM_COLOR: never
 jobs:
-  server:
-    if: github.repository == 'jabrailkhalil/goose'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 55
+  schema-check:
+    name: Check Generated Schemas are Up-to-Date
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
         with:
           persist-credentials: false
-          fetch-depth: 3
-      - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler poppler-utils
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
-        with:
-          components: rustfmt,clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          shared-key: goose-acp-files
-          cache-on-failure: true
-      - name: Format Rust changes
+          ref: 07990c3527729e5dd00c0e0c480512c5759d4fe0
+      - run: test "$(git rev-parse HEAD)" = "07990c3527729e5dd00c0e0c480512c5759d4fe0"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      - name: Install Dependencies
         run: |
-          cargo fmt -p goose -p oi-kit-agent
-          git diff -- crates/goose/src crates/oi-kit-agent > "$RUNNER_TEMP/format.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: format-rust
-          path: ${{ runner.temp }}/format.patch
-      - run: cargo fmt --check -p goose -p oi-kit-agent
-      - name: Confirm both regressions against the previous dispatchers
+          sudo apt update -y
+          sudo apt install -y libdbus-1-dev libxcb1-dev
+
+      - name: Install Node.js Dependencies
         run: |
-          set -eu
-          files=(crates/oi-kit-agent/src/{command,bang_command,slash_command}.rs)
-          tmp=$(mktemp -d)
-          cp "${files[@]}" "$tmp/"
-          git restore --source=3b6469d24d360f862c16e30b3863cb12e0bf0a09 --worktree -- "${files[@]}"
-          rc=0
-          cargo test --locked -p oi-kit-agent --test slash_command dispatch_ignores > "$tmp/control" 2>&1 || rc=$?
-          cat "$tmp/control"
-          test "$rc" = 101
-          grep -q '0 passed; 2 failed' "$tmp/control"
-          cp "$tmp/"*.rs crates/oi-kit-agent/src/
-      - run: cargo test --locked -p oi-kit-agent --test slash_command
-      - run: cargo clippy --locked -p oi-kit-agent --lib --test slash_command -- -D warnings
-      - run: cargo test --locked -p goose --lib acp::server::attachment::tests -- --nocapture
-      - run: cargo test --locked -p goose --lib 'acp::server::' -- --test-threads=2
-      - run: cargo test --locked -p goose --lib 'session::session_manager::' -- --test-threads=2
-      - run: cargo test --locked -p goose --test acp_server_test desktop_document_smoke -- --nocapture
-      - run: cargo clippy --locked -p goose --all-targets -- -D warnings
+          source ./bin/activate-hermit
+          cd ui/desktop && pnpm install --frozen-lockfile
+
+      - name: Check ACP Artifacts are Up-to-Date
+        run: |
+          source ./bin/activate-hermit
+          just check-acp-artifacts
+
+      - name: Check ACP Client SDK
+        run: |
+          source ./bin/activate-hermit
+          cd ui/goose-acp-client
+          pnpm run lint
+
