@@ -34,4 +34,6 @@ jobs:
             sleep 1
           done
           kill -0 "$pid"
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a node_modules/.bin/electron main.cjs
