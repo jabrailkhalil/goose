@@ -2614,9 +2614,10 @@ impl SessionStorage {
     }
 
     fn attachment_dir(&self, session_id: &str) -> PathBuf {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
         use sha2::{Digest, Sha256};
-        let key = Sha256::digest(session_id.as_bytes());
-        self.session_dir.join(format!("attachments-{key:x}"))
+        let key = URL_SAFE_NO_PAD.encode(Sha256::digest(session_id.as_bytes()));
+        self.session_dir.join(format!("attachments-{key}"))
     }
 
     pub(crate) async fn store_attachment(&self, session_id: &str, data: &[u8]) -> Result<PathBuf> {
@@ -2633,7 +2634,10 @@ impl SessionStorage {
         match tokio::fs::create_dir(&dir).await {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                anyhow::ensure!(tokio::fs::symlink_metadata(&dir).await?.is_dir(), "invalid attachment directory");
+                anyhow::ensure!(
+                    tokio::fs::symlink_metadata(&dir).await?.is_dir(),
+                    "invalid attachment directory"
+                );
             }
             Err(e) => return Err(e.into()),
         }

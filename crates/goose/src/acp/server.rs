@@ -2337,8 +2337,12 @@ impl AcpConnection {
         }
 
         let user_message = match attachment::prepare_prompt(
-            &self.services.session_manager, &session_id, &args.prompt
-        ).await {
+            &self.services.session_manager,
+            &session_id,
+            &args.prompt,
+        )
+        .await
+        {
             Ok(message) => message,
             Err(error) => {
                 self.clear_active_run(&session_id, &run_id).await;
@@ -2423,7 +2427,12 @@ impl AcpConnection {
             .require_active_run(&req.session_id, &req.expected_run_id)
             .await?;
 
-        let message = attachment::prepare_prompt(&self.services.session_manager, &req.session_id, &req.prompt).await?;
+        let message = attachment::prepare_prompt(
+            &self.services.session_manager,
+            &req.session_id,
+            &req.prompt,
+        )
+        .await?;
         if message.content.is_empty() {
             return Err(agent_client_protocol::Error::invalid_params()
                 .data("prompt must contain steerable content"));
