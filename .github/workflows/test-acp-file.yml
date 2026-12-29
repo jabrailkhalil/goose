@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - run: sudo apt-get update -qq && sudo apt-get install -y libasound2-dev libdbus-1-dev protobuf-compiler poppler-utils
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30
         with:
@@ -44,7 +44,7 @@ jobs:
           files=(crates/oi-kit-agent/src/{command,bang_command,slash_command}.rs)
           tmp=$(mktemp -d)
           cp "${files[@]}" "$tmp/"
-          git restore --source=HEAD^ --worktree -- "${files[@]}"
+          git restore --source=3b6469d24d360f862c16e30b3863cb12e0bf0a09 --worktree -- "${files[@]}"
           rc=0
           cargo test --locked -p oi-kit-agent --test slash_command dispatch_ignores > "$tmp/control" 2>&1 || rc=$?
           cat "$tmp/control"

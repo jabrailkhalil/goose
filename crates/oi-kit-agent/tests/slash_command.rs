@@ -101,10 +101,13 @@ fn with_document(prompt: &str, key: &str) -> Message {
     use oi_kit_provider_types::conversation::message::MessageContent;
     use rmcp::model::{MetaObject, TextContent};
     let mut meta = MetaObject::default();
-    meta.0.insert(key.into(), serde_json::json!({"name":"report (final).pdf"}));
-    Message::user().with_text(prompt).with_content(MessageContent::Text(
-        TextContent::new("\nAttached file: report (final).pdf").with_meta(meta),
-    ))
+    meta.0
+        .insert(key.into(), serde_json::json!({"name":"report (final).pdf"}));
+    Message::user()
+        .with_text(prompt)
+        .with_content(MessageContent::Text(
+            TextContent::new("\nAttached file: report (final).pdf").with_meta(meta),
+        ))
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
@@ -113,7 +116,10 @@ async fn slash_dispatch_ignores_attachment_references() -> Result<()> {
     let operation = SlashCommandOperation::new(vec![Echo::new("echo")]);
     for (prompt, expected) in [("/echo", "echo: "), ("/echo keep this", "echo: keep this")] {
         let message = with_document(prompt, "goose/attachment");
-        assert_eq!(dispatch(&operation, vec![message]).await?.as_deref(), Some(expected));
+        assert_eq!(
+            dispatch(&operation, vec![message]).await?.as_deref(),
+            Some(expected)
+        );
     }
     Ok(())
 }
@@ -128,7 +134,9 @@ async fn bang_dispatch_ignores_document_labels() -> Result<()> {
     let conversation = Conversation::new_unvalidated(vec![message]);
     let operation = BangCommandOperation::new("shell", "command");
     let result: OperationResult<Message> = operation.run(&(), &conversation, &emit).await?;
-    let OperationResult::Applied(result) = result else { panic!("expected a tool request") };
+    let OperationResult::Applied(result) = result else {
+        panic!("expected a tool request")
+    };
     let request = result.effects[0].content[0].as_tool_request().unwrap();
     let call = request.tool_call.as_ref().unwrap();
     assert_eq!(call.arguments.as_ref().unwrap()["command"], "echo hello");

@@ -11,13 +11,19 @@ use crate::operation::{Emitter, OperationFuture, OperationResult};
 
 // Only the prompt is command input. Never append a generated display label
 // or a model-only file reference to shell commands or slash arguments.
-pub(crate) fn command_text(mut message: Message) -> String {
-    message.content.retain(|block| {
-        !matches!(block, MessageContent::Text(text) if text.meta.as_ref().is_some_and(|meta| {
+pub(crate) fn command_input(message: &Message) -> std::borrow::Cow<'_, Message> {
+    // Filter before audience projection, which can coalesce adjacent text blocks
+    // and lose the metadata on the second block.
+    let generated = |block: &MessageContent| {
+        matches!(block, MessageContent::Text(text) if text.meta.as_ref().is_some_and(|meta| {
             meta.0.contains_key("goose/document") || meta.0.contains_key("goose/attachment")
         }))
-    });
-    message.as_concat_text()
+    };
+    let mut input = std::borrow::Cow::Borrowed(message);
+    if message.content.iter().any(generated) {
+        input.to_mut().content.retain(|block| !generated(block));
+    }
+    input
 }
 
 pub struct CommandCall<'c, 'a, S> {
