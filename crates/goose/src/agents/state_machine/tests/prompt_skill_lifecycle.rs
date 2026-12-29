@@ -13,10 +13,13 @@ async fn check_document_expansion(command: &str, expected: &str) -> Result<()> {
     let (pipeline, api) = test_pipeline().await?;
     let pipeline = pipeline.with_max_turns(2);
     let mut meta = MetaObject::default();
-    meta.0.insert("goose/attachment".into(), json!({"name":"report.pdf"}));
-    let message = Message::user().with_text(command).with_content(MessageContent::Text(
-        TextContent::new("\nUser attached file: /tmp/report.pdf").with_meta(meta),
-    ));
+    meta.0
+        .insert("goose/attachment".into(), json!({"name":"report.pdf"}));
+    let message = Message::user()
+        .with_text(command)
+        .with_content(MessageContent::Text(
+            TextContent::new("\nUser attached file: /tmp/report.pdf").with_meta(meta),
+        ));
     api.on(expected).reply("done");
     pipeline.run_message(message).await?;
     let calls = api.calls();

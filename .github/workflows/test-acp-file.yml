@@ -38,20 +38,21 @@ jobs:
           name: format-rust
           path: ${{ runner.temp }}/format.patch
       - run: cargo fmt --check -p goose -p oi-kit-agent
-      - name: Check missing file references against a8975bc
+      - name: Reproduce container failure before the guard
         run: |
           set -eu
-          files=(crates/oi-kit-agent/src/command.rs crates/goose/src/agents/state_machine/ops_{mcp_prompts,retry}.rs)
           tmp=$(mktemp -d)
-          cp --parents "${files[@]}" "$tmp/"
-          git restore --source=8317504 --worktree -- "${files[@]}"
+          file=crates/goose/src/acp/server/attachment.rs
+          cp "$file" "$tmp/fixed"
+          git show "886b436:$file" | sed '/^#\[cfg(test)\]/,$d' > "$file"
+          sed -n '/^#\[cfg(test)\]/,$p' "$tmp/fixed" >> "$file"
           rc=0
-          cargo test --locked -p goose --lib document_expansion_ -- --test-threads=1 > "$tmp/control" 2>&1 || rc=$?
+          cargo test --locked -p goose --lib container_session_rejects_documents > "$tmp/control" 2>&1 || rc=$?
           cat "$tmp/control"
           test "$rc" = 101
-          grep -q '0 passed; 3 failed' "$tmp/control"
-          test "$(grep -c 'left: 0' "$tmp/control")" = 3
-          for file in "${files[@]}"; do cp "$tmp/$file" "$file"; done
+          grep -q 'container must reject document' "$tmp/control"
+          grep -q '0 passed; 1 failed' "$tmp/control"
+          cp "$tmp/fixed" "$file"
       - run: cargo test --locked -p goose --lib -- document_expansion_ prompt_and_skill_lifecycle goal_starts grind_is_bounded slash_commands_yield --test-threads=1
       - run: cargo test --locked -p oi-kit-agent --test skill_operation
       - run: cargo test --locked -p goose --lib slash_recipe -- --test-threads=1
